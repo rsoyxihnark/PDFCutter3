@@ -10,6 +10,7 @@ from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, Fl
 from PDF_Cutter import (
     EncryptedPDFError,
     extracted_file_name,
+    fit_text,
     make_unique_path,
     output_preview,
     parse_chunk_size,
@@ -357,6 +358,22 @@ class OutputPreview(unittest.TestCase):
             output_preview(45, len(plan), plan[0][2], plan[-1][2]),
             "45 pages  →  5 files, book_part1_p1-10.pdf to book_part5_p41-45.pdf",
         )
+
+
+class FitText(unittest.TestCase):
+    def test_text_that_fits_is_left_alone(self):
+        self.assertEqual(fit_text("report.pdf", "  ·  9 pages", 40, len), "report.pdf  ·  9 pages")
+
+    def test_a_long_name_is_shortened_and_the_page_count_kept(self):
+        fitted = fit_text("SXS Service Guide for Cabin Crew.pdf", "  ·  201 pages", 30, len)
+        self.assertEqual(fitted, "SXS Service Gui…  ·  201 pages")
+        self.assertEqual(len(fitted), 30)
+
+    def test_spaces_before_the_ellipsis_are_dropped(self):
+        self.assertEqual(fit_text("Cabin Crew Guide", "", 7, len), "Cabin…")
+
+    def test_nothing_but_the_ellipsis_and_tail_when_there_is_no_room(self):
+        self.assertEqual(fit_text("Guide", " · 2 pages", 3, len), "… · 2 pages")
 
 
 class RenderAppIcon(unittest.TestCase):

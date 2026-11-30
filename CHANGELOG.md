@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2
+
+- Fixed a long PDF name cutting off its page count in the bar in the Files box.
+- Fixed a long error in the bar in the Files box being cut off with no sign that there is more.
+
 ## 1.4.1
 
 - PDF Cutter now uses the current ttkbootstrap, with the same look, so a future ttkbootstrap update will not stop the window from opening.

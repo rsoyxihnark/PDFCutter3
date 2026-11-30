@@ -11,7 +11,7 @@ from typing import Any, Callable, Generator, Literal, TypedDict
 from ctypes import wintypes
 from contextlib import contextmanager, suppress
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, font as tkfont, messagebox
 import ttkbootstrap as tb
 from ttkbootstrap.style import ThemeDefinition
 from pypdf import PageObject, PdfReader, PdfWriter, PasswordType
@@ -32,7 +32,7 @@ if hasattr(PdfWriter, "_resolve_links"):
 
     PdfWriter._resolve_links = _skip_link_resolution
 
-APP_VERSION = "1.4.1"
+APP_VERSION = "1.4.2"
 
 USER_PINNED_BROWSE_DIR_DO_NOT_CHANGE = r"D:\Clementine\Desktop\TEST"
 
@@ -104,6 +104,8 @@ MSG_ENCRYPTED_NEED_PASSWORD = "Encrypted PDF (enter password to read)"
 MSG_ENCRYPTED_WRONG_PASSWORD = "Encrypted PDF: wrong or missing password."
 MSG_DROP_TO_LOAD = "Release to load this PDF"
 MSG_DROP_HINT = "Drop a PDF anywhere in this window to load it"
+INFO_SEPARATOR = "  ·  "
+ELLIPSIS = "…"
 
 REFRESH_DEBOUNCE_MS = 400
 COLLECT_FRACTION = 0.4
@@ -222,6 +224,19 @@ def split_plan(total_pages: int, chunk_size: int, base_name: str) -> list[tuple[
 
 def extracted_file_name(base_name: str) -> str:
     return f"{base_name}_extracted.pdf"
+
+
+def fit_text(text: str, tail: str, width: int, measure: Callable[[str], int]) -> str:
+    if measure(text + tail) <= width:
+        return text + tail
+    low, high = 0, len(text)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if measure(text[:middle].rstrip() + ELLIPSIS + tail) <= width:
+            low = middle
+        else:
+            high = middle - 1
+    return text[:low].rstrip() + ELLIPSIS + tail
 
 
 def output_preview(page_count: int, file_count: int, first_name: str, last_name: str) -> str:
@@ -574,6 +589,7 @@ class PDFCutterApp(tb.Frame):
         self._refresh_debounce_id: str | None = None
         self._active_job: JobDict | None = None
         self._drag_over = False
+        self._file_text = (MSG_NO_FILE_LOADED, "")
 
         self._build_ui()
         self._wire_events()
@@ -649,8 +665,10 @@ class PDFCutterApp(tb.Frame):
         self.file_chip.columnconfigure(1, weight=1)
         self.file_dot = tb.Label(self.file_chip, text="●", font=("Segoe UI", 10), bootstyle="@dark")
         self.file_dot.grid(row=0, column=0, padx=(0, 8))
-        self.file_label = tb.Label(self.file_chip, text=MSG_NO_FILE_LOADED, font=("Segoe UI", 10), bootstyle="@dark")
-        self.file_label.grid(row=0, column=1, sticky="w")
+        self._file_font = tkfont.Font(self, family="Segoe UI", size=10)
+        self.file_label = tb.Label(self.file_chip, text=MSG_NO_FILE_LOADED, font=self._file_font, anchor="w", bootstyle="@dark")
+        self.file_label.grid(row=0, column=1, sticky="ew")
+        self.file_label.bind("<Configure>", lambda _: self._fit_file_label())
         self.file_hint = tb.Label(self.file_chip, text="", font=("Segoe UI", 8), bootstyle="@dark")
         self.file_hint.grid(row=0, column=2, sticky="e", padx=(12, 0))
 
@@ -843,10 +861,14 @@ class PDFCutterApp(tb.Frame):
     def _update_file_chip(self) -> None:
         info = self.pdf_info_var.get()
         hint = MSG_DROP_HINT if HAS_DND else ""
+        tail = ""
         if self._drag_over:
             surface, text, dot_color, text_color, hint = "info", MSG_DROP_TO_LOAD, "white", "white", ""
         elif self._loaded_page_count > 0:
             surface, text, dot_color, text_color = "dark", info, COLOR_SUCCESS, "white"
+            name, separator, pages = info.rpartition(INFO_SEPARATOR)
+            if separator:
+                text, tail = name, separator + pages
         elif info == MSG_NO_FILE_LOADED:
             surface, text, dot_color, text_color = "dark", info, COLOR_DEFAULT_FG, COLOR_DEFAULT_FG
         else:
@@ -855,8 +877,17 @@ class PDFCutterApp(tb.Frame):
         for widget, color in ((self.file_dot, dot_color), (self.file_label, text_color), (self.file_hint, COLOR_DEFAULT_FG)):
             self._safe_configure(widget, bootstyle=f"@{surface}")
             self._safe_configure(widget, foreground=color)
-        self._safe_configure(self.file_label, text=text)
         self._safe_configure(self.file_hint, text=hint)
+        self._file_text = (text, tail)
+        self._fit_file_label()
+
+    def _fit_file_label(self) -> None:
+        text, tail = self._file_text
+        width = self.file_label.winfo_width()
+        if width > 1:
+            padding = self.file_label.winfo_reqwidth() - self._file_font.measure(self.file_label.cget("text"))
+            text, tail = fit_text(text, tail, width - padding, self._file_font.measure), ""
+        self._safe_configure(self.file_label, text=text + tail)
 
     def _show_path_ends(self) -> None:
         for entry in self._path_entries:
@@ -1015,7 +1046,7 @@ class PDFCutterApp(tb.Frame):
             self._auto_base_name = sanitize_filename_component(input_path.stem)
             self.base_name_var.set(self._auto_base_name)
 
-        return f"{input_path.name}  ·  {page_count} page{'s' if page_count != 1 else ''}"
+        return f"{input_path.name}{INFO_SEPARATOR}{page_count} page{'s' if page_count != 1 else ''}"
 
     def _validate_inputs(self) -> JobDict:
         input_path = self._input_path
