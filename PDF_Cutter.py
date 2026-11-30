@@ -13,6 +13,7 @@ from contextlib import contextmanager, suppress
 import tkinter as tk
 from tkinter import filedialog, messagebox
 import ttkbootstrap as tb
+from ttkbootstrap.style import ThemeDefinition
 from pypdf import PageObject, PdfReader, PdfWriter, PasswordType
 from pypdf.generic import ArrayObject, Destination, DictionaryObject, IndirectObject, NameObject
 
@@ -31,7 +32,7 @@ if hasattr(PdfWriter, "_resolve_links"):
 
     PdfWriter._resolve_links = _skip_link_resolution
 
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.4.1"
 
 USER_PINNED_BROWSE_DIR_DO_NOT_CHANGE = r"D:\Clementine\Desktop\TEST"
 
@@ -41,6 +42,29 @@ COLOR_DEFAULT_FG = "grey"
 ICON_VALID = "✅"
 ICON_INVALID = "❌"
 MONITOR_DEFAULTTONEAREST = 2
+
+APP_THEME = ThemeDefinition(
+    "pdf-cutter-dark",
+    {
+        "primary": "#375a7f",
+        "secondary": "#444444",
+        "success": "#00bc8c",
+        "info": "#3498db",
+        "warning": "#f39c12",
+        "danger": "#e74c3c",
+        "light": "#ADB5BD",
+        "dark": "#303030",
+        "bg": "#222222",
+        "fg": "#ffffff",
+        "selectbg": "#555555",
+        "selectfg": "#ffffff",
+        "border": "#454545",
+        "inputfg": "#ffffff",
+        "inputbg": "#282828",
+        "active": "#353535",
+    },
+    mode="dark",
+)
 
 DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 DWMWA_CAPTION_COLOR = 35
@@ -478,6 +502,12 @@ def use_dark_title_bar(window: tk.Tk) -> None:
         dwmapi.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(setting), ctypes.sizeof(setting))
 
 
+def use_app_theme() -> None:
+    style = tb.Style()
+    style.register_theme(APP_THEME)
+    style.theme_use(APP_THEME.name)
+
+
 def fade_in(window: tk.Tk, step: int = 1) -> None:
     with suppress(tk.TclError):
         window.attributes("-alpha", min(step / FADE_IN_STEPS, 1.0))
@@ -593,7 +623,7 @@ class PDFCutterApp(tb.Frame):
         _title_stack.pack(side="left")
         tb.Label(_title_stack, text="PDF Cutter", font=("Segoe UI", 20, "bold")).pack(anchor="w")
         tb.Label(_title_stack, text="Extract  ·  Split  ·  Save", font=("Segoe UI", 9), bootstyle="light").pack(anchor="w")
-        tb.Label(header, text=f"v{APP_VERSION}", font=("Segoe UI", 9), bootstyle="inverse-dark", padding=(10, 3)).pack(side="right")
+        tb.Label(header, text=f"v{APP_VERSION}", font=("Segoe UI", 9), bootstyle="@dark", padding=(10, 3)).pack(side="right")
 
         path_frame = tb.Labelframe(main_frame, text="Files", padding=10)
         path_frame.grid(row=1, column=0, sticky="ew")
@@ -617,11 +647,11 @@ class PDFCutterApp(tb.Frame):
         self.file_chip = tb.Frame(path_frame, padding=(10, 7), bootstyle="dark")
         self.file_chip.grid(row=3, column=0, columnspan=4, sticky="ew", pady=(8, 0))
         self.file_chip.columnconfigure(1, weight=1)
-        self.file_dot = tb.Label(self.file_chip, text="●", font=("Segoe UI", 10), bootstyle="inverse-dark")
+        self.file_dot = tb.Label(self.file_chip, text="●", font=("Segoe UI", 10), bootstyle="@dark")
         self.file_dot.grid(row=0, column=0, padx=(0, 8))
-        self.file_label = tb.Label(self.file_chip, text=MSG_NO_FILE_LOADED, font=("Segoe UI", 10), bootstyle="inverse-dark")
+        self.file_label = tb.Label(self.file_chip, text=MSG_NO_FILE_LOADED, font=("Segoe UI", 10), bootstyle="@dark")
         self.file_label.grid(row=0, column=1, sticky="w")
-        self.file_hint = tb.Label(self.file_chip, text="", font=("Segoe UI", 8), bootstyle="inverse-dark")
+        self.file_hint = tb.Label(self.file_chip, text="", font=("Segoe UI", 8), bootstyle="@dark")
         self.file_hint.grid(row=0, column=2, sticky="e", padx=(12, 0))
 
         options_frame = tb.Labelframe(main_frame, text="Operation", padding=10)
@@ -694,10 +724,10 @@ class PDFCutterApp(tb.Frame):
         self.status_frame.grid(row=1, column=0, sticky="ew", pady=(12, 0))
         self.status_frame.columnconfigure(0, weight=1)
 
-        self.status_label = tb.Label(self.status_frame, textvariable=self.status_var, bootstyle="inverse-primary")
+        self.status_label = tb.Label(self.status_frame, textvariable=self.status_var, bootstyle="@primary")
         self.status_label.grid(row=0, column=0, sticky="ew")
 
-        self.percent_label = tb.Label(self.status_frame, text="", width=5, anchor="e", bootstyle="inverse-primary")
+        self.percent_label = tb.Label(self.status_frame, text="", width=5, anchor="e", bootstyle="@primary")
         self.percent_label.grid(row=0, column=1, padx=(8, 0))
 
         progress_container = tk.Frame(self.status_frame, bd=1, relief="solid", background="#666666")
@@ -718,8 +748,8 @@ class PDFCutterApp(tb.Frame):
         self.status_var.set(message)
         theme_color = {"info": "primary", "success": "success", "error": "danger", "warning": "warning"}.get(level, "primary")
         self._safe_configure(self.status_frame, bootstyle=theme_color)
-        self._safe_configure(self.status_label, bootstyle=f"inverse-{theme_color}")
-        self._safe_configure(self.percent_label, bootstyle=f"inverse-{theme_color}")
+        self._safe_configure(self.status_label, bootstyle=f"@{theme_color}")
+        self._safe_configure(self.percent_label, bootstyle=f"@{theme_color}")
 
     def _set_progress_style(self, bootstyle: str) -> None:
         self._safe_configure(self.progress, bootstyle=bootstyle)
@@ -823,7 +853,7 @@ class PDFCutterApp(tb.Frame):
             surface, text, dot_color, text_color = "dark", info, COLOR_ERROR, COLOR_ERROR
         self._safe_configure(self.file_chip, bootstyle=surface)
         for widget, color in ((self.file_dot, dot_color), (self.file_label, text_color), (self.file_hint, COLOR_DEFAULT_FG)):
-            self._safe_configure(widget, bootstyle=f"inverse-{surface}")
+            self._safe_configure(widget, bootstyle=f"@{surface}")
             self._safe_configure(widget, foreground=color)
         self._safe_configure(self.file_label, text=text)
         self._safe_configure(self.file_hint, text=hint)
@@ -1180,9 +1210,9 @@ class PDFCutterApp(tb.Frame):
 def main() -> None:
     if HAS_DND:
         root = TkinterDnD.Tk()
-        tb.Style(theme="darkly")
     else:
-        root = tb.Window(themename="darkly")
+        root = tb.Window()
+    use_app_theme()
 
     root.withdraw()
     PDFCutterApp(root)

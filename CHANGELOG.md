@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- PDF Cutter now uses the current ttkbootstrap, with the same look, so a future ttkbootstrap update will not stop the window from opening.
+
 ## 1.4.0
 
 - PDF Cutter now has its own icon on the window, in the taskbar and on PDF_Cutter.exe in Windows Explorer.
